@@ -131,10 +131,20 @@ test('every translation key used by client.js exists in both dictionaries', () =
 
 test('client.js keeps credentials out of the renderer: only the plugin routes are fetched', () => {
   assert.equal(/bailian\.js|consoleTokens|session_ref|aliyun_oauth|authorization/i.test(source), false)
-  const urls = [...source.matchAll(/const (STATE_URL|REFRESH_URL) = '([^']+)'/g)].map((match) => match[2])
-  assert.deepEqual(urls, ['/plugins/dsh-bailian-quota/state', `/plugins/dsh-bailian-quota/refresh`])
+  const urls = [...source.matchAll(/const (STATE_URL|REFRESH_URL|LOGIN_URL) = '([^']+)'/g)].map((match) => [match[1], match[2]])
+  assert.deepEqual(urls, [
+    ['STATE_URL', '/plugins/dsh-bailian-quota/state'],
+    ['REFRESH_URL', '/plugins/dsh-bailian-quota/refresh'],
+    ['LOGIN_URL', '/plugins/dsh-bailian-quota/login'],
+  ])
   assert.equal(/https?:\/\//.test(source.replace(/\/\*[\s\S]*?\*\//g, '')), false, 'the renderer must not call external origins directly')
   assert.match(source, /window\.__ModuleLoader__\.load\(/)
+})
+
+test('the sign-in card only links to HTTPS pages supplied by the host and never shows raw CLI errors', () => {
+  assert.ok(source.includes("&& /^https:\\/\\//.test(login.loginUrl) ? login.loginUrl : null"), 'login links must require https')
+  assert.match(source, /rel: 'noopener noreferrer'/)
+  assert.equal(/login\.message|body\.message|attempt\.stderr/.test(source), false)
 })
 
 test('client.js parses as an ES script (no JSX or bare imports remain)', () => {
