@@ -37,6 +37,8 @@ Tokens are read only in the DSH host process and **never sent to the page contex
 
 ## Signing in and troubleshooting
 
+Install entry: paste the jsDelivr URL of this repository's `release/` tarball into the DSH plugin manager (recommended; no direct git access to GitHub required), or paste the GitHub repository URL. Installation only needs npm registry access to download the bundled CLI dependencies; a global `bl` is not required.
+
 The official Bailian CLI dependencies are bundled and installed with the plugin. You do not need to run `npm install -g` or open a terminal.
 
 1. While signed out, the bottom bar offers **Sign in** (the details dialog footer has the same action). Clicking it makes the host start the official OAuth flow in the background and open the browser. If the browser does not open automatically, the waiting card shows an “Open the sign-in page” link.
