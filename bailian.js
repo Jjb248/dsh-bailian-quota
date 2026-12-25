@@ -12,8 +12,10 @@ import { spawn } from 'node:child_process'
 import { access, readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const DEFAULT_GATEWAY = 'https://bailian-cs.console.aliyun.com'
+const BUNDLED_CLI_ENTRY = fileURLToPath(new URL('./bailian-cli-entry.mjs', import.meta.url))
 const USAGE_API = 'zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/usage'
 const SUBSCRIPTION_API = 'zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/subscription'
 const ADDON_API = 'zeldaHttp.apikeyMgr./tokenplan/personal/api/v2/addon/summary'
@@ -179,10 +181,11 @@ async function resolveCli(home) {
 }
 
 function runCaptured(command, args, options = {}) {
+  const { timeoutMs = CLI_TIMEOUT_MS, ...spawnOptions } = options
   return new Promise((resolve, reject) => {
     let child
     try {
-      child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...options })
+      child = spawn(command, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...spawnOptions })
     } catch (error) {
       reject(new QuotaError('cli-unavailable', `Cannot start the Bailian CLI: ${error?.message ?? error}`))
       return
@@ -201,48 +204,72 @@ function runCaptured(command, args, options = {}) {
     child.stderr?.on('data', (chunk) => { stderr = append(stderr, chunk) })
     const timer = setTimeout(() => {
       try { child.kill() } catch { /* ignore */ }
-      finish(reject, new QuotaError('cli-failed', `The Bailian CLI did not finish within ${CLI_TIMEOUT_MS / 1000} seconds`))
-    }, CLI_TIMEOUT_MS)
+      finish(reject, new QuotaError('cli-failed', `The Bailian CLI did not finish within ${timeoutMs / 1000} seconds`))
+    }, timeoutMs)
     child.on('error', (error) => {
       const missing = error?.code === 'ENOENT'
-      finish(reject, new QuotaError(missing ? 'cli-unavailable' : 'cli-failed', missing ? 'The official Bailian CLI (bl) is not installed' : `Cannot run the Bailian CLI: ${error?.message ?? error}`))
+      finish(reject, new QuotaError(missing ? 'cli-unavailable' : 'cli-failed', missing ? 'The Bundled Bailian CLI runtime was not found' : `Cannot run the Bailian CLI: ${error?.message ?? error}`))
     })
     child.on('close', (code) => finish(resolve, { code: code ?? 1, stdout, stderr }))
   })
 }
 
 /**
- * Run `bl usage token-plan --output json` once. This does two useful things:
- * it refreshes the CLI's cached console token, and it proves the login works.
+ * DSH desktop ships an Electron main executable that doubles as Node when
+ * ELECTRON_RUN_AS_NODE is set (the runtime's own `bin/node` wrapper does the
+ * same). A plain `node` executable ignores that variable, so one code path
+ * covers both. BAILIAN_NODE_PATH is an escape hatch for tests and unusual hosts.
+ */
+function bundledCliCommand() {
+  if (process.env.BAILIAN_NODE_PATH) {
+    return { command: process.env.BAILIAN_NODE_PATH, env: { ...process.env } }
+  }
+  return { command: process.execPath, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }
+}
+
+async function runBundledCli(args, timeoutMs = CLI_TIMEOUT_MS) {
+  const node = bundledCliCommand()
+  return runCaptured(node.command, [BUNDLED_CLI_ENTRY, ...args], { env: node.env, timeoutMs })
+}
+
+/**
+ * Run `usage token-plan --output json` through the plugin's bundled CLI once.
+ * This refreshes the cached console token and proves the login works. No global
+ * `bl` installation is needed; BAILIAN_CLI_PATH still overrides for development.
  */
 export async function runCliRefresh(home = os.homedir()) {
-  const cli = await resolveCli(home)
   const args = ['usage', 'token-plan', '--output', 'json']
   let result
-  if (cli.shell) {
-    // .cmd shims and bare command names on Windows resolve through cmd.exe.
-    // cmd.exe /s strips the outermost quote pair, so the whole line is wrapped
-    // in one more pair and passed verbatim: ""C:\path with spaces\bl.cmd" usage …"
-    const inner = `"${cli.command}" usage token-plan --output json`
-    const line = `"${inner}"`
-    result = await runCaptured(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], {
-      env: process.env,
-      windowsVerbatimArguments: true,
-    })
+  if (process.env.BAILIAN_CLI_PATH) {
+    const cli = await resolveCli(home)
+    if (cli.shell) {
+      // .cmd shims resolve through cmd.exe; wrap the whole line one extra time.
+      const inner = `"${cli.command}" usage token-plan --output json`
+      const line = `"${inner}"`
+      result = await runCaptured(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], {
+        env: process.env,
+        windowsVerbatimArguments: true,
+      })
+    } else {
+      result = await runCaptured(cli.command, args, { env: process.env })
+    }
   } else {
-    result = await runCaptured(cli.command, args, { env: process.env })
+    result = await runBundledCli(args)
   }
   if (result.code !== 0) {
     const detail = (result.stderr || result.stdout || '').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' ').slice(0, 200)
+    const missing = /not recognized as an internal or external command|command not found|ENOENT|ERR_MODULE_NOT_FOUND|Cannot find (package|module)|MODULE_NOT_FOUND/i.test(detail)
+    if (missing) {
+      throw new QuotaError('cli-unavailable', 'The bundled Bailian CLI components are missing or cannot start. Reinstall or update the plugin, then try again.')
+    }
     if (looksLikeAuthFailure(detail) || /login|登录|登录状态|oauth|unauthori[sz]ed|未登录|过期/i.test(detail)) {
       throw new QuotaError('auth', 'The Bailian CLI login has expired')
     }
-    const missing = /not recognized as an internal or external command|command not found|ENOENT/i.test(detail)
-    throw new QuotaError(missing ? 'cli-unavailable' : 'cli-failed', missing ? 'The official Bailian CLI (bl) was not found' : `The Bailian CLI refresh failed${detail ? `: ${detail}` : ` (exit code ${result.code})`}`)
+    throw new QuotaError('cli-failed', `The Bailian CLI refresh failed${detail ? `: ${detail}` : ` (exit code ${result.code})`}`)
   }
 }
 
-const LOGIN_HINT = 'Run "bl auth login --oauth" in a terminal, then refresh again.'
+const LOGIN_HINT = 'Click Sign in to Bailian in the quota panel, then refresh again.'
 
 /**
  * Fetch usage from the console, refreshing the CLI login once if the console
@@ -267,7 +294,7 @@ export async function fetchQuota({ home = os.homedir(), fetchImpl = fetch, allow
           throw new QuotaError('auth', `The Bailian console login has expired and the CLI could not refresh it. ${LOGIN_HINT}`)
         }
         if (cliError instanceof QuotaError && (cliError.code === 'auth' || cliError.code === 'cli-unavailable')) {
-          throw new QuotaError(cliError.code === 'cli-unavailable' ? 'cli-unavailable' : 'auth', `${cliError.message}${cliError.code === 'auth' ? `. ${LOGIN_HINT}` : `; install it with "npm install -g bailian-cli". ${LOGIN_HINT}`}`)
+          throw new QuotaError(cliError.code, `${cliError.message}${cliError.code === 'auth' ? `. ${LOGIN_HINT}` : ''}`)
         }
         throw cliError
       }

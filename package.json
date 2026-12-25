@@ -1,9 +1,14 @@
 {
   "name": "dsh-bailian-quota",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在 DSH 界面底部同步显示阿里云百炼 Token Plan 个人版套餐额度",
   "type": "module",
   "main": "index.js",
+  "dependencies": {
+    "bailian-cli-commands": "2.28.0",
+    "bailian-cli-core": "2.28.0",
+    "bailian-cli-runtime": "2.28.0"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -14,6 +19,8 @@
   "files": [
     "index.js",
     "bailian.js",
+    "login.js",
+    "bailian-cli-entry.mjs",
     "client.js",
     "cordis.patch.yml",
     "icon.svg",

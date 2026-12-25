@@ -5,11 +5,13 @@
 // it only polls these two local JSON routes.
 
 import { fetchQuota, QuotaError } from './bailian.js'
+import { createLoginManager, ROUTE_LOGIN } from './login.js'
 
 export const name = 'bailian-quota'
 
 export const ROUTE_STATE = '/plugins/dsh-bailian-quota/state'
 export const ROUTE_REFRESH = '/plugins/dsh-bailian-quota/refresh'
+export { ROUTE_LOGIN }
 
 const DEFAULT_TTL_MS = 25_000
 const DEFAULT_ERROR_TTL_MS = 15_000
@@ -183,7 +185,11 @@ export function createQuotaService({
 
 export function apply(ctx) {
   const service = createQuotaService()
+  const login = createLoginManager({
+    onSuccess: () => service.refresh({ force: true }),
+  })
   ctx.inject(['webServer'], (webCtx) => {
+    webCtx.effect(() => () => { login.dispose() }, 'bailian-quota: login cleanup')
     webCtx.effect(() => webCtx.webServer.register({
       kind: 'exact',
       path: ROUTE_STATE,
@@ -194,5 +200,10 @@ export function apply(ctx) {
       path: ROUTE_REFRESH,
       handler: (req, res) => { void service.handleRequest(req, res) },
     }), 'bailian-quota: refresh route')
+    webCtx.effect(() => webCtx.webServer.register({
+      kind: 'exact',
+      path: ROUTE_LOGIN,
+      handler: (req, res) => { void login.handleRequest(req, res) },
+    }), 'bailian-quota: login route')
   })
 }

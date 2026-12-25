@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - bailian-cli-commands@2.28.0
+  - bailian-cli-core@2.28.0
+  - bailian-cli-runtime@2.28.0

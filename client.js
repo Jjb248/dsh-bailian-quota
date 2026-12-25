@@ -14,7 +14,9 @@ window.__ModuleLoader__.load({
 
     const STATE_URL = '/plugins/dsh-bailian-quota/state'
     const REFRESH_URL = '/plugins/dsh-bailian-quota/refresh'
+    const LOGIN_URL = '/plugins/dsh-bailian-quota/login'
     const POLL_MS = 30_000
+    const LOGIN_POLL_MS = 1_500
     const WARN_PERCENT = 80
     const DANGER_PERCENT = 100
 
@@ -50,17 +52,28 @@ window.__ModuleLoader__.load({
       'dialog.refresh': 'Refresh now',
       'dialog.refreshing': 'Refreshing…',
       'dialog.sourceHint': 'Data from the Bailian console',
+      'login.cta': 'Sign in',
+      'login.action': 'Sign in to Bailian',
+      'login.retry': 'Sign in again',
+      'login.cancel': 'Cancel sign-in',
+      'login.waiting': 'Finish the Alibaba Cloud sign-in in the browser window that just opened. This panel refreshes automatically.',
+      'login.waitingNoUrl': 'Opening the Alibaba Cloud sign-in page…',
+      'login.openManual': 'Browser didn’t open? Open the sign-in page',
+      'login.success': 'Signed in. Refreshing the quota…',
+      'login.timeout': 'Sign-in timed out. Please try again.',
+      'login.failed': 'Sign-in didn’t complete. Please try again.',
+      'login.unavailable': 'The bundled Bailian CLI is unavailable. Reinstall or update the plugin, then try again.',
       'plan.status.active': 'Active',
       'plan.status.expired': 'Expired',
       'plan.status.inactive': 'Inactive',
       'common.yes': 'On',
       'common.no': 'Off',
       'common.unknown': '—',
-      'help.login': 'Run “bl auth login --oauth” in a terminal to sign in to the Bailian console, then press Refresh now.',
-      'help.cli': 'The official Bailian CLI (bl) was not found. Install Node.js, run “npm install -g bailian-cli”, then “bl auth login --oauth”.',
+      'help.login': 'Click “Sign in to Bailian” to sign in to the Bailian console, then press Refresh now.',
+      'help.cli': 'The bundled Bailian CLI components are missing or cannot start. Reinstall or update the plugin, then try again.',
       'help.network': 'Check your network or proxy settings, then try again.',
       'help.api': 'The Bailian console did not return usable quota data. Try again later.',
-      'help.generic': 'You can run “bl usage token-plan” in a terminal to check the CLI login, then press Refresh now.',
+      'help.generic': 'Try signing in to Bailian again. If the problem persists, check the plugin details.',
     }
     const ZH = {
       'bar.name': '百炼 Token Plan',
@@ -94,17 +107,28 @@ window.__ModuleLoader__.load({
       'dialog.refresh': '立即刷新',
       'dialog.refreshing': '刷新中…',
       'dialog.sourceHint': '数据来自百炼控制台',
+      'login.cta': '登录',
+      'login.action': '登录百炼',
+      'login.retry': '重新登录',
+      'login.cancel': '取消登录',
+      'login.waiting': '请在刚打开的浏览器窗口中完成阿里云登录，完成后这里会自动刷新额度。',
+      'login.waitingNoUrl': '正在打开阿里云登录页…',
+      'login.openManual': '浏览器没有弹出？点此打开登录页',
+      'login.success': '登录成功，正在刷新额度…',
+      'login.timeout': '登录等待超时，请重试。',
+      'login.failed': '登录未完成，请重试。',
+      'login.unavailable': '内置百炼 CLI 组件不可用，请重新安装或更新插件后重试。',
       'plan.status.active': '生效中',
       'plan.status.expired': '已到期',
       'plan.status.inactive': '已失效',
       'common.yes': '已开启',
       'common.no': '未开启',
       'common.unknown': '—',
-      'help.login': '请在终端运行 bl auth login --oauth 完成百炼控制台登录，再点“立即刷新”。',
-      'help.cli': '未找到官方百炼 CLI（bl）。请先安装 Node.js，运行 npm install -g bailian-cli，再运行 bl auth login --oauth。',
+      'help.login': '点“登录百炼”完成百炼控制台登录，再点“立即刷新”。',
+      'help.cli': '内置的百炼 CLI 组件缺失或无法启动，请重新安装或更新插件后重试。',
       'help.network': '请检查网络或代理设置后重试。',
       'help.api': '百炼控制台暂时没有返回可用的额度数据，请稍后重试。',
-      'help.generic': '可稍后在终端运行 bl usage token-plan 检查登录状态，再回来点“立即刷新”。',
+      'help.generic': '可以重新登录百炼后再试；若仍失败，请查看插件详情。',
     }
     const DICTS = { en: EN, zh: ZH }
 
@@ -262,6 +286,15 @@ window.__ModuleLoader__.load({
 .bq-reset { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bq-stale { flex: none; color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary, #b27000)); }
 .bq-tail { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
+.bq-signin {
+  flex: none; height: 22px; margin-right: 2px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 8%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.bq-signin:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 16%, transparent); }
+.bq-signin:disabled { cursor: default; opacity: 0.6; }
 .bq-updated {
   font-size: 11px; line-height: 16px; white-space: nowrap;
   color: var(--dsw-alias-label-secondary, #5f6672);
@@ -277,7 +310,8 @@ window.__ModuleLoader__.load({
 }
 .bq-refresh:disabled { cursor: default; opacity: 0.75; }
 .bq-refresh[data-busy="true"] svg { animation: bq-spin 0.9s linear infinite; }
-.bq-summary:focus-visible, .bq-refresh:focus-visible, .bq-btn:focus-visible, .bq-iconbtn:focus-visible {
+.bq-summary:focus-visible, .bq-refresh:focus-visible, .bq-btn:focus-visible, .bq-iconbtn:focus-visible,
+.bq-signin:focus-visible, .bq-login-link:focus-visible {
   outline: 1.5px solid var(--dsw-alias-state-business-primary, #4d6bfe); outline-offset: 1px;
 }
 @keyframes bq-spin { to { transform: rotate(360deg); } }
@@ -328,6 +362,25 @@ window.__ModuleLoader__.load({
 .bq-alert-title { font-weight: 600; }
 .bq-alert-detail { margin-top: 2px; color: var(--dsw-alias-label-secondary, #5f6672); }
 .bq-alert-help { margin-top: 4px; color: var(--dsw-alias-label-primary, #1f2329); }
+.bq-login-card {
+  margin-bottom: 12px; padding: 10px 12px; border-radius: 10px;
+  font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-primary, #1f2329);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4d6bfe) 22%, transparent);
+}
+.bq-login-card[data-state="error"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #cf3f3f) 8%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #cf3f3f) 24%, transparent);
+}
+.bq-login-card[data-state="success"] {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 4%, transparent);
+  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.18));
+}
+.bq-login-link-row { margin-top: 4px; }
+.bq-login-link {
+  font-weight: 500; color: var(--dsw-alias-state-business-primary, #4d6bfe);
+  text-decoration: underline; text-underline-offset: 2px; border-radius: 3px;
+}
 .bq-hero {
   padding: 12px 14px 13px; border-radius: 12px;
   background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 4%, transparent);
@@ -366,7 +419,7 @@ window.__ModuleLoader__.load({
   padding: 12px 20px 14px; border-top: 0.5px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.18));
 }
 .bq-foot-hint { flex: 1 1 auto; min-width: 0; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary, #5f6672); }
-.bq-foot-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.bq-foot-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: none; }
 .bq-btn {
   height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
   font: inherit; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
@@ -403,10 +456,13 @@ window.__ModuleLoader__.load({
       const [loading, setLoading] = useState(true)
       const [busy, setBusy] = useState(false)
       const [open, setOpen] = useState(false)
+      const [login, setLogin] = useState(null)
+      const [loginBusy, setLoginBusy] = useState(false)
       const dialogRef = useRef(null)
       const aliveRef = useRef(true)
       const seqRef = useRef(0)
       const appliedSeqRef = useRef(0)
+      const loginRef = useRef(null)
 
       const applySnapshot = useCallback((snapshot) => {
         if (!snapshot || typeof snapshot !== 'object') return
@@ -451,6 +507,44 @@ window.__ModuleLoader__.load({
         }
       }, [applySnapshot])
 
+      const startLogin = useCallback(async () => {
+        setLoginBusy(true)
+        try {
+          const response = await fetch(LOGIN_URL, { method: 'POST', cache: 'no-store' })
+          let body = null
+          try { body = await response.json() } catch { body = null }
+          if (!aliveRef.current) return
+          const next = body && typeof body.status === 'string' ? body : { status: 'error', errorCode: 'login-failed', loginUrl: null }
+          loginRef.current = next
+          setLogin(next)
+          if (next.status === 'success') void pull('manual')
+        } catch {
+          if (!aliveRef.current) return
+          const failed = { status: 'error', errorCode: 'login-failed', loginUrl: null }
+          loginRef.current = failed
+          setLogin(failed)
+        } finally {
+          if (aliveRef.current) setLoginBusy(false)
+        }
+      }, [pull])
+
+      const cancelLogin = useCallback(async () => {
+        setLoginBusy(true)
+        try {
+          const response = await fetch(LOGIN_URL, { method: 'DELETE', cache: 'no-store' })
+          let body = null
+          try { body = await response.json() } catch { body = null }
+          if (!aliveRef.current) return
+          const next = body && typeof body.status === 'string' ? body : { status: 'idle', loginUrl: null }
+          loginRef.current = next
+          setLogin(next)
+        } catch {
+          // Keep the previous status if the cancel request itself failed.
+        } finally {
+          if (aliveRef.current) setLoginBusy(false)
+        }
+      }, [])
+
       useEffect(() => {
         aliveRef.current = true
         void pull('poll')
@@ -467,6 +561,32 @@ window.__ModuleLoader__.load({
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
         }
       }, [pull])
+
+      useEffect(() => {
+        const active = !!login && login.status === 'waiting'
+        if (!open && !active) return
+        let stopped = false
+        const tick = async () => {
+          try {
+            const response = await fetch(LOGIN_URL, { cache: 'no-store' })
+            let body = null
+            try { body = await response.json() } catch { body = null }
+            if (stopped || !aliveRef.current || !body || typeof body.status !== 'string') return
+            const previous = loginRef.current
+            loginRef.current = body
+            setLogin(body)
+            if (body.status === 'success' && (!previous || previous.status !== 'success')) void pull('manual')
+          } catch {
+            // Transient polling failure: keep the current card and retry.
+          }
+        }
+        void tick()
+        const timer = active ? setInterval(() => { void tick() }, LOGIN_POLL_MS) : null
+        return () => {
+          stopped = true
+          if (timer) clearInterval(timer)
+        }
+      }, [open, !!login && login.status === 'waiting', pull])
 
       useEffect(() => {
         const dialog = dialogRef.current
@@ -488,6 +608,8 @@ window.__ModuleLoader__.load({
       const plan = data && data.plan ? data.plan : null
       const addon = data && data.addon ? data.addon : null
       const stale = !!problem
+      const needsLogin = !!problem && (problem.code === 'not-logged-in' || problem.code === 'auth')
+      const waitingLogin = !!login && login.status === 'waiting'
 
       const percent = usage && Number.isFinite(usage.percent) ? usage.percent : null
       const clamped = clampPercent(percent)
@@ -572,6 +694,27 @@ window.__ModuleLoader__.load({
         ),
       ) : null
 
+      const showLoginSuccess = !!login && login.status === 'success' && busy
+      const showLoginError = !!login && login.status === 'error'
+      const showLoginCard = waitingLogin || showLoginSuccess || showLoginError
+      const loginCardState = waitingLogin ? 'waiting' : showLoginSuccess ? 'success' : 'error'
+      const loginHref = login && typeof login.loginUrl === 'string' && /^https:\/\//.test(login.loginUrl) ? login.loginUrl : null
+      const loginErrorText = login && login.errorCode === 'login-timeout'
+        ? t('login.timeout')
+        : login && login.errorCode === 'cli-unavailable'
+          ? t('login.unavailable')
+          : t('login.failed')
+      const loginCard = showLoginCard ? h('div', { className: 'bq-login-card', 'data-state': loginCardState, 'data-bailian-quota': 'login', role: showLoginError ? 'alert' : 'status' },
+        h('div', null,
+          waitingLogin
+            ? (loginHref ? t('login.waiting') : t('login.waitingNoUrl'))
+            : showLoginSuccess ? t('login.success') : loginErrorText),
+        waitingLogin && loginHref
+          ? h('div', { className: 'bq-login-link-row' },
+            h('a', { className: 'bq-login-link', href: loginHref, target: '_blank', rel: 'noopener noreferrer' }, t('login.openManual')))
+          : null,
+      ) : null
+
       const dialogBody = data ? h(Fragment, null,
         h('section', { className: 'bq-hero' },
           h('div', { className: 'bq-hero-top' },
@@ -612,6 +755,13 @@ window.__ModuleLoader__.load({
               barContent,
             ),
             h('div', { className: 'bq-tail' },
+              needsLogin && !waitingLogin
+                ? h('button', {
+                  type: 'button', className: 'bq-signin', disabled: loginBusy || busy,
+                  title: t('login.action'),
+                  onClick: () => { setOpen(true); void startLogin() },
+                }, t('login.cta'))
+                : null,
               updatedShortText
                 ? h('span', { className: 'bq-updated', title: updatedFullText ? t('bar.updatedTitle', { time: updatedFullText }) : '' }, t('bar.updated', { time: updatedShortText }))
                 : null,
@@ -636,6 +786,7 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'bq-iconbtn', 'aria-label': t('dialog.close'), title: t('dialog.close'), onClick: () => setOpen(false) }, closeIcon()),
               ),
               h('div', { className: 'bq-body' },
+                loginCard,
                 alertBlock,
                 dialogBody,
               ),
@@ -643,7 +794,13 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'bq-foot-hint' }, t('dialog.sourceHint')),
                 h('div', { className: 'bq-foot-actions' },
                   h('button', { type: 'button', className: 'bq-btn bq-btn-ghost', onClick: () => setOpen(false) }, t('dialog.close')),
-                  h('button', { type: 'button', className: 'bq-btn bq-btn-primary', disabled: busy, onClick: () => { void pull('manual') } }, busy ? t('dialog.refreshing') : t('dialog.refresh')),
+                  waitingLogin
+                    ? h('button', { type: 'button', className: 'bq-btn bq-btn-ghost', disabled: loginBusy, onClick: () => { void cancelLogin() } }, t('login.cancel'))
+                    : null,
+                  !waitingLogin && needsLogin
+                    ? h('button', { type: 'button', className: 'bq-btn bq-btn-primary', disabled: loginBusy || busy, onClick: () => { void startLogin() } }, login && login.status === 'error' ? t('login.retry') : t('login.action'))
+                    : null,
+                  h('button', { type: 'button', className: `bq-btn ${needsLogin ? 'bq-btn-ghost' : 'bq-btn-primary'}`, disabled: busy || waitingLogin, onClick: () => { void pull('manual') } }, busy ? t('dialog.refreshing') : t('dialog.refresh')),
                 ),
               ),
             ),
