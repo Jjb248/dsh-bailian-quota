@@ -2,6 +2,10 @@
 
 在 DeepSeek Harness 界面底部显示阿里云百炼 **Token Plan 个人版**月度额度，并每 30 秒同步。A DSH client+host plugin that keeps your Bailian Token Plan personal quota visible in the bottom bar.
 
+![百炼 Token Plan 额度插件截图：底部额度栏与详情弹窗](docs/screenshot-light.png)
+
+> 截图来自 DSH 界面（验证环境数据），展示底部额度栏与点击后的详情弹窗。
+
 ![icon](icon.svg)
 
 ## 能力 / Features
