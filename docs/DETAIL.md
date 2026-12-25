@@ -15,7 +15,7 @@ At 80% used the meter and percentage switch to a warning colour; at 100% they sw
 
 ## Where the data comes from
 
-The plugin reuses the console session that the **official Bailian CLI (`bl`)** has already signed in on this machine:
+The plugin uses bundled **official Bailian CLI runtime packages** (`bailian-cli` 2.28.0 family) to reuse the Bailian console session on this machine. No global `bl` installation is required:
 
 1. read `aliyun_oauth.session_ref` from `~/.bailian/config.json`;
 2. take the short-lived console token for this gateway from `session.consoleTokens` in `~/.bailian/oauth/<session_ref>.json`;
@@ -37,27 +37,27 @@ Tokens are read only in the DSH host process and **never sent to the page contex
 
 ## Signing in and troubleshooting
 
-This plugin deliberately has **no login screen**. Install the official CLI and sign in once:
+The official Bailian CLI dependencies are bundled and installed with the plugin. You do not need to run `npm install -g` or open a terminal.
 
-```bash
-npm install -g bailian-cli
-bl auth login --oauth
-```
+1. While signed out, the bottom bar offers **Sign in** (the details dialog footer has the same action). Clicking it makes the host start the official OAuth flow in the background and open the browser. If the browser does not open automatically, the waiting card shows an “Open the sign-in page” link.
+2. Finish signing in / authorizing Bailian with your Alibaba Cloud account in the browser. The dialog shows “Waiting for Bailian sign-in…”. Within about 1.5 seconds of completion the plugin notices success, refreshes the quota, and returns to the normal bar.
+3. If the attempt runs longer than 16 minutes or the login process exits early, the card reports a timeout or failure. Choose “Sign in again” to retry, or “Cancel sign-in” to stop the background process and return to the signed-out state without touching existing credentials.
 
-The browser opens the Bailian console for OAuth and returns to the terminal. You can check the CLI with `bl usage token-plan`, then press “Refresh now” in the bar.
+Credentials live only in `~/.bailian`, managed by the official CLI and read by the DSH host; the page never receives tokens, and this plugin does not modify that directory. You can close the browser tab after signing in.
 
 | Message in the UI | Meaning and remedy |
 | --- | --- |
-| Official Bailian CLI (bl) not found | No executable `bl` was found. Install Node.js, then `npm install -g bailian-cli`. If it lives elsewhere, set `BAILIAN_CLI_PATH` to the executable. |
-| Not signed in to the Bailian console | No usable console session was found, or the token could not be refreshed. Run `bl auth login --oauth` and retry. |
+| Not signed in to the Bailian console | No usable console session was found, or the token could not be refreshed. Click “Sign in” in the bar or dialog and try again. |
+| The bundled Bailian CLI is unavailable | The bundled dependency is missing or cannot start. Reinstall or update the plugin, then try again. |
 | Network unreachable | The console request timed out or failed to connect. Check the network or proxy. |
-| Console returned no usable quota data | The API replied with an error or a changed shape. Run `bl usage token-plan` in a terminal to confirm the official CLI works. |
+| Console returned no usable quota data | The API replied with an error or a changed shape. Try again later; if it keeps failing, report the issue with the plugin. |
 
 If the plan or add-on request fails but the usage request succeeds, the bar still shows the quota and the details dialog notes that some plan details could not be read.
 
 ## Scope and limitations
 
 - Only the **Token Plan personal** console is supported; team seats, enterprise editions and ordinary pay-as-you-go billing are out of scope.
+- First-time sign-in depends on the official CLI's browser OAuth flow; it cannot complete while completely offline or when the Alibaba Cloud sign-in page cannot be opened.
 - The number is the **monthly plan quota** reported by the console usage endpoint, not the token usage of the current DSH session; the two use different accounting and will not match.
 - No private signing or login bypass is involved. If Alibaba changes the console endpoints or fields, this plugin may need a matching update.
 - Every authenticated user of this DSH web UI sees the same bar; the data belongs to the console account on the machine running DSH.
