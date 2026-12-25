@@ -19,19 +19,33 @@
 
 ## 安装 / Install
 
-1. 在 DSH 的插件管理里添加 Git 仓库地址：
+**方式一：打包地址（推荐，国内网络更稳）**
 
-   ```text
-   https://github.com/Jjb248/dsh-bailian-quota
-   ```
+在 DSH 的插件管理里点添加插件，粘贴：
 
-   安装后启用（若界面提示“立即启用”，点它即可）。首次安装会自动下载依赖，需要能访问 npm 源。
+```text
+https://fastly.jsdelivr.net/gh/Jjb248/dsh-bailian-quota@v0.2.0/release/dsh-bailian-quota-0.2.0.tgz
+```
+
+这是本仓库 `release/` 中的 0.2.0 打包文件（约 83 KB），经 jsDelivr CDN 下载，**不依赖本机 git 直连 GitHub**。
+
+**方式二：GitHub 仓库地址**
+
+```text
+https://github.com/Jjb248/dsh-bailian-quota
+```
+
+适用于本机 `git` 能稳定访问 github.com 的网络；如果安装卡在连接 GitHub 失败，请改用方式一。
+
+1. 粘贴上面任一地址并安装，安装后启用（若界面提示“立即启用”，点它即可）。首次安装会自动下载内置 CLI 依赖（约 67 个包），需要能访问 npm 源；已在 pnpm 12 + npmmirror 环境实测。
 2. 确认底部出现“百炼 Token Plan”额度栏。
 3. 点额度栏上的 **登录百炼**，在弹出的浏览器页面完成阿里云百炼登录/授权。回到 DSH 后额度会自动出现。之后不需要再操作，除非登录过期（届时再点一次“登录百炼”即可）。
 
 不需要提前安装 Node.js 全局包或 `bailian-cli`；插件自带 CLI 依赖，直接使用 DSH 的运行时。登录凭据由官方 CLI 保存在本机 `~/.bailian`，本插件不读取或保存你的密码，也不会修改该目录。
 
 > 如果你愿意全局安装官方 CLI，也仍然支持：`npm install -g bailian-cli` 后执行 `bl auth login --oauth`，插件会复用该登录。
+
+> 维护者更新版本时：在仓库目录执行 `pnpm pack --pack-destination release`，把新的 `.tgz` 提交到 `release/`，再更新上面的固定版本号和 gh 标签。
 
 ## 结构 / Layout
 
