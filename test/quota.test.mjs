@@ -232,6 +232,53 @@ test('fetchQuota treats inner auth failures and HTTP 401 as auth errors', async 
   await assert.rejects(fetchQuota({ home, fetchImpl: http401.fetchImpl, allowCliRefresh: false }), (error) => error.code === 'auth')
 })
 
+test('fetchQuota treats a flattened gateway login error as auth instead of a parse failure', async (t) => {
+  const home = await makeHome(t)
+  const gatewayError = {
+    code: '200',
+    data: {
+      success: false,
+      httpStatus: 200,
+      errorCode: 'BailianGateway.Login.NotLogined',
+      api: _internals.USAGE_API,
+      errorMsg: 'BailianGateway.Login.NotLogined',
+    },
+    httpStatusCode: '200',
+    requestId: 'req-test',
+    successResponse: true,
+  }
+  const { fetchImpl, calls } = mockConsoleFetch({
+    '/usage': () => jsonResponse(gatewayError),
+  })
+  await assert.rejects(
+    fetchQuota({ home, fetchImpl, allowCliRefresh: false }),
+    (error) => error instanceof QuotaError && error.code === 'auth' && /login has expired/.test(error.message),
+  )
+  assert.equal(calls.length, 3)
+})
+
+test('fetchQuota reports a flattened non-auth gateway error with the gateway message', async (t) => {
+  const home = await makeHome(t)
+  const gatewayError = {
+    code: '200',
+    data: {
+      success: false,
+      httpStatus: 200,
+      errorCode: 'BailianGateway.RateLimited',
+      api: _internals.USAGE_API,
+      errorMsg: 'BailianGateway.RateLimited',
+    },
+    successResponse: true,
+  }
+  const { fetchImpl } = mockConsoleFetch({
+    '/usage': () => jsonResponse(gatewayError),
+  })
+  await assert.rejects(
+    fetchQuota({ home, fetchImpl, allowCliRefresh: false }),
+    (error) => error instanceof QuotaError && error.code === 'api' && error.message === 'BailianGateway.RateLimited',
+  )
+})
+
 test('fetchQuota maps transport failures to network errors and non-JSON bodies to a safe error', async (t) => {
   const home = await makeHome(t)
   const offline = mockConsoleFetch({ '/usage': () => { throw new TypeError('fetch failed') } })
