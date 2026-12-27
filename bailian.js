@@ -136,12 +136,23 @@ async function consoleRequest(credentials, api, fetchImpl) {
     throw new QuotaError(response.ok ? 'parse' : 'network', `The Bailian console returned HTTP ${response.status} without a JSON body`)
   }
 
+  const root = payload?.data && typeof payload.data === 'object' ? payload.data : null
   const outerCode = String(payload.code ?? '')
-  const envelope = payload?.data?.DataV2
+  // Successes wrap the payload in DataV2, but gateway errors such as
+  // "BailianGateway.Login.NotLogined" arrive directly under `data`
+  // (`data.success === false` + `data.errorCode`), without a DataV2 layer.
+  const envelope = root?.DataV2 && typeof root.DataV2 === 'object' ? root.DataV2 : null
   const inner = envelope?.data && typeof envelope.data === 'object' ? envelope.data : null
   const innerCode = String(inner?.code ?? '')
+  const directError = String(root?.errorMsg ?? root?.errorCode ?? '')
 
-  if (looksLikeAuthFailure(outerCode) || looksLikeAuthFailure(innerCode) || looksLikeAuthFailure(envelope?.errorCode)) {
+  if (
+    looksLikeAuthFailure(outerCode)
+    || looksLikeAuthFailure(innerCode)
+    || looksLikeAuthFailure(envelope?.errorCode)
+    || looksLikeAuthFailure(envelope?.errorMsg)
+    || looksLikeAuthFailure(directError)
+  ) {
     throw new QuotaError('auth', 'The Bailian console login has expired')
   }
   if (response.status === 401 || response.status === 403) {
@@ -150,8 +161,22 @@ async function consoleRequest(credentials, api, fetchImpl) {
   if (!response.ok) {
     throw new QuotaError('api', `The Bailian console returned HTTP ${response.status}${outerCode ? ` (${outerCode})` : ''}`)
   }
-  if (payload.successResponse === false || payload.success === false || envelope?.success === false || inner?.success === false) {
-    const message = String(envelope?.errorMsg || inner?.msg || outerCode || 'The Bailian console rejected the request')
+  if (
+    payload.successResponse === false
+    || payload.success === false
+    || root?.success === false
+    || envelope?.success === false
+    || inner?.success === false
+  ) {
+    const message = String(
+      directError
+      || envelope?.errorMsg
+      || inner?.msg
+      || envelope?.errorCode
+      || inner?.code
+      || outerCode
+      || 'The Bailian console rejected the request',
+    )
     if (looksLikeAuthFailure(message)) throw new QuotaError('auth', 'The Bailian console login has expired')
     throw new QuotaError('api', message.slice(0, 200))
   }

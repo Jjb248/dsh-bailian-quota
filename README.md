@@ -24,10 +24,10 @@
 在 DSH 的插件管理里点添加插件，粘贴：
 
 ```text
-https://fastly.jsdelivr.net/gh/Jjb248/dsh-bailian-quota@v0.2.0/release/dsh-bailian-quota-0.2.0.tgz
+https://fastly.jsdelivr.net/gh/Jjb248/dsh-bailian-quota@v0.2.1/release/dsh-bailian-quota-0.2.1.tgz
 ```
 
-这是本仓库 `release/` 中的 0.2.0 打包文件（约 83 KB），经 jsDelivr CDN 下载，**不依赖本机 git 直连 GitHub**。
+这是本仓库 `release/` 中的 0.2.1 打包文件（约 84 KB），经 jsDelivr CDN 下载，**不依赖本机 git 直连 GitHub**。
 
 **方式二：GitHub 仓库地址**
 
